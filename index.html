@@ -84,7 +84,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .nm{background:none;color:var(--ink);font-size:17px;font-weight:700;padding:0;text-align:left;text-decoration:underline dotted var(--sub);text-underline-offset:4px}
 .del{color:var(--danger);background:none;font-size:14px;padding:8px 12px;border:1px solid var(--danger);border-radius:8px;flex:none}
 .sets{margin:6px 0 0}
-.sr{display:grid;grid-template-columns:20px 1fr auto;gap:8px;font-size:15px;padding:2px 0}
+.sr{display:grid;grid-template-columns:20px 1fr auto auto;gap:8px;align-items:center;font-size:15px;padding:3px 0}
+.sdel{min-width:48px;background:none;border:1px solid var(--line);color:var(--sub);font-size:15px;padding:6px 8px;border-radius:8px}
+.sdel.on{border-color:var(--danger);color:var(--danger);font-weight:700}
+.fav{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px}
 .sr span:first-child{color:var(--sub)}
 .rm{color:var(--accent);font-weight:700}
 .memo{margin:6px 0 0;color:var(--sub);font-size:14px;white-space:pre-wrap}
@@ -122,7 +125,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       <div class="row" id="fparts"></div>
       <label for="name">種目</label>
       <div class="scroll" id="pins"></div>
-      <div class="namewrap"><input type="text" id="name" list="names" placeholder="例：ベンチプレス" autocomplete="off"><button class="pin" id="pin" type="button" aria-label="よく行う種目に追加" aria-pressed="false">☆</button></div>
+      <div class="namewrap"><input type="text" id="name" list="names" placeholder="例：ベンチプレス" autocomplete="off"></div>
       <datalist id="names"></datalist>
       <p class="hint" id="prev"></p>
       <div class="lb">セット</div>
@@ -150,11 +153,25 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 
   <section id="p-graph" hidden>
     <h1>グラフ</h1>
+    <div class="scroll" id="gscope" style="margin-bottom:12px"></div>
     <div class="lb" style="margin-top:0">部位</div>
     <div class="scroll" id="gparts"></div>
     <div class="lb">種目</div>
     <div class="scroll" id="gnames"></div>
     <div id="gcharts"></div>
+  </section>
+
+  <section id="p-fav" hidden>
+    <h1>お気に入り</h1>
+    <div class="card">
+      <div class="lb" style="margin-top:0">部位</div>
+      <div class="row" id="favParts"></div>
+      <label for="favName">種目名</label>
+      <input type="text" id="favName" list="names" placeholder="例：ベンチプレス" autocomplete="off">
+      <button class="save2" id="favAdd" type="button" style="width:100%;margin-top:16px">お気に入りに追加</button>
+      <div id="favPast"></div>
+    </div>
+    <div id="favList" style="margin-top:8px"></div>
   </section>
 </main>
 
@@ -162,6 +179,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   <button type="button" data-t="log" class="on">記録</button>
   <button type="button" data-t="hist">履歴</button>
   <button type="button" data-t="graph">グラフ</button>
+  <button type="button" data-t="fav">お気に入り</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
@@ -170,7 +188,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",
   PARTS=["胸","背中","肩","腕","脚","腹","有酸素","その他"],HUES=[8,210,38,280,140,175,330,0],
   WD=["日","月","火","水","木","金","土"],
-  logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
+  logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",gscope="すべて",fp="",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
   $=function(id){return document.getElementById(id)};
 
   function get(k,d){try{var r=localStorage.getItem(k);return r?JSON.parse(r):d}catch(e){return d}}
@@ -182,7 +200,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   function dlabel(d){var x=new Date(d+"T00:00:00");return(x.getMonth()+1)+"月"+x.getDate()+"日（"+WD[x.getDay()]+"）"}
   var PCT=[100,97,94,92,89,86,83,81,78,75,73,71,70,68,67,65,64,63,61,60,59,58,57,56,55,54,53,52,51,50];
   function e1rm(w,r){return(w>0&&r>=1&&r<=30)?Math.round(w*1000/PCT[r-1])/10:null}
-  function setRows(s){return s.map(function(x,i){var e=e1rm(x.w,x.r);return'<div class="sr"><span>'+(i+1)+'</span><span>'+x.w+'kg × '+x.r+'</span><span class="rm">'+(e?'1RM '+e+'kg':'—')+'</span></div>'}).join("")}
+  function setRows(s,id){return s.map(function(x,i){var e=e1rm(x.w,x.r);return'<div class="sr"><span>'+(i+1)+'</span><span>'+x.w+'kg × '+x.r+'</span><span class="rm">'+(e?'1RM '+e+'kg':'—')+'</span><button class="sdel" data-lid="'+id+'" data-si="'+i+'" type="button" aria-label="このセットを削除">×</button></div>'}).join("")}
   function rmChart(pts){
     var q=pts.filter(function(p){return p.m>0});
     return q.length?'<div class="chartbox"><h3>'+esc(gname)+'：推定1RM（kg）</h3>'+lineSvg(q,"m","推定1RM")+'<p class="memo" style="margin:0 4px 6px">重量 ÷ 回数別の割合（1〜30回）で算出</p></div>':"";
@@ -194,10 +212,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 
   /* tabs */
   function show(t){
-    ["log","hist","graph"].forEach(function(k){$("p-"+k).hidden=k!==t});
+    ["log","hist","graph","fav"].forEach(function(k){$("p-"+k).hidden=k!==t});
     Array.prototype.forEach.call(document.querySelectorAll(".tabs button"),function(b){b.classList.toggle("on",b.dataset.t===t)});
     if(t==="hist")renderHist();
     if(t==="graph")renderGraph();
+    if(t==="fav")renderFav();
     window.scrollTo(0,0);
   }
   document.querySelector(".tabs").onclick=function(e){var b=e.target.closest("button");if(b)show(b.dataset.t)};
@@ -247,7 +266,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   $("date").addEventListener("change",onDate);
   function renderPins(){
     var n=$("name").value.trim();
-    $("pins").innerHTML=pins.filter(function(p){return !curPart||!pmap[p]||pmap[p]===curPart}).map(function(p){return pill(p,p===n,"data-n")}).join("");
+    $("pins").innerHTML=!pins.length?'<span class="memo" style="margin:0">お気に入りタブで種目を登録すると、ここに表示されます</span>':pins.filter(function(p){return !curPart||!pmap[p]||pmap[p]===curPart}).map(function(p){return pill(p,p===n,"data-n")}).join("");
   }
   function lastFor(n){for(var i=0;i<logs.length;i++)if(logs[i].name===n)return logs[i];return null}
   function setName(n){$("name").value=n;onName()}
@@ -256,21 +275,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     if(pmap[n]&&pmap[n]!==curPart){curPart=pmap[n];renderFormParts()}
     var l=n&&lastFor(n);
     $("prev").textContent=l?"前回（"+l.date+"）："+fmtSets(l.sets):"";
-    var on=pins.indexOf(n)>-1,b=$("pin");
-    b.textContent=on?"★":"☆";b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");
-    b.setAttribute("aria-label",on?"よく行う種目から外す":"よく行う種目に追加");
     renderPins();
   }
   $("name").addEventListener("input",onName);
   $("pins").onclick=function(e){var b=e.target.closest("[data-n]");if(b)setName(b.dataset.n)};
-  $("pin").onclick=function(){
-    var n=$("name").value.trim();
-    if(!n){toast("先に種目名を入力してください");return}
-    var i=pins.indexOf(n);
-    if(i>-1){pins.splice(i,1);toast("ピンを外しました")}
-    else{pins.push(n);if(curPart)pmap[n]=curPart;toast("よく行う種目に追加しました")}
-    persist();onName();
-  };
   $("addSet").onclick=function(){
     var rows=$("sets").children,last=rows[rows.length-1].querySelectorAll("input");
     addSet(0,0);
@@ -282,13 +290,13 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       if(!isNaN(w)&&!isNaN(rp)&&rp>0)sets.push({w:w,r:rp});
     });
     var dd=$("date").value||today(),pl=$("place").value.trim();
-    if(!name&&!sets.length&&(curWeather||pl)){days[dd]={weather:curWeather,place:pl};persist();sel=dd;cm=dd.slice(0,7);renderPlaces();toast("天気・場所を保存しました");return}
+    if(!name&&!sets.length&&(curWeather||pl)){days[dd]={weather:curWeather,place:pl};persist();sel=dd;cm=dd.slice(0,7);dayOpen=false;renderSum();renderPlaces();toast("天気・場所を保存しました");return}
     if(!curPart){toast("部位を選んでください");return}
     if(!name){toast("種目名を入力してください");$("name").focus();return}
     if(!sets.length){toast("重量と回数を1セット以上入力してください");return}
     pmap[name]=curPart;
     logs.push({id:Date.now(),date:$("date").value||today(),part:curPart,name:name,sets:sets,memo:$("memo").value.trim()});
-    if(curWeather||pl)days[dd]={weather:curWeather,place:pl};
+    if(curWeather||pl){days[dd]={weather:curWeather,place:pl};dayOpen=false;renderSum()}
     logs.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
     persist();refreshNames();
     $("sets").innerHTML="";addSet(0,0);$("memo").value="";onName();renderPlaces();
@@ -355,7 +363,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       grp.forEach(function(l){
         html+='<div class="entry"><div class="top"><button class="nm" data-n="'+esc(l.name)+'" type="button">'+esc(l.name)+'</button>'+
           '<button class="del" data-id="'+l.id+'" type="button">削除</button></div>'+
-          '<div class="sets">'+setRows(l.sets)+'</div>'+(l.memo?'<p class="memo">'+esc(l.memo)+'</p>':"")+'</div>';
+          '<div class="sets">'+setRows(l.sets,l.id)+'</div>'+(l.memo?'<p class="memo">'+esc(l.memo)+'</p>':"")+'</div>';
       });
     }
     h.innerHTML=html;
@@ -366,8 +374,15 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     if(ewb){ew=ew===ewb.dataset.ew?"":ewb.dataset.ew;var pv=$("ep").value;renderDay(logs);$("ep").value=pv;return}
     if(es){var pl2=$("ep").value.trim();if(ew||pl2)days[sel]={weather:ew,place:pl2};else delete days[sel];editDay=false;persist();renderPlaces();renderHist();toast("保存しました");return}
     if(ec){editDay=false;renderDay(logs);return}
+    var sd=e.target.closest("[data-si]");
+    if(sd){
+      if(sd.dataset.arm!=="1"){sd.dataset.arm="1";sd.textContent="削除";sd.classList.add("on");setTimeout(function(){sd.dataset.arm="";sd.textContent="×";sd.classList.remove("on")},3000);return}
+      var lg=logs.filter(function(l){return String(l.id)===sd.dataset.lid})[0];
+      if(lg){lg.sets.splice(+sd.dataset.si,1);if(!lg.sets.length)logs=logs.filter(function(l){return l!==lg})}
+      persist();refreshNames();renderHist();toast("セットを削除しました");return;
+    }
     var n=e.target.closest(".nm"),d=e.target.closest(".del");
-    if(n){gname=n.dataset.n;gpart="全部";show("graph")}
+    if(n){gname=n.dataset.n;gpart="全部";gscope="すべて";show("graph")}
     if(d){
       if(d.dataset.arm!=="1"){d.dataset.arm="1";d.textContent="もう一度押して削除";setTimeout(function(){d.dataset.arm="";d.textContent="削除"},3000);return}
       logs=logs.filter(function(l){return String(l.id)!==d.dataset.id});
@@ -411,6 +426,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       $("gparts").innerHTML="";$("gnames").innerHTML="";
       $("gcharts").innerHTML='<div class="empty">記録を保存すると、種目ごとの推移がここに表示されます。</div>';return;
     }
+    $("gscope").innerHTML=["すべて","お気に入り","それ以外"].map(function(x){return pill(x,x===gscope,"data-s")}).join("");
     var used={};logs.forEach(function(l){used[partOf(l)]=1});
     var ps=["全部"].concat(PARTS.filter(function(p){return used[p]}));
     if(ps.indexOf(gpart)<0)gpart="全部";
@@ -418,6 +434,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     var seen={},names=[];
     logs.forEach(function(l){
       if(gpart!=="全部"&&partOf(l)!==gpart)return;
+      if(gscope==="お気に入り"&&pins.indexOf(l.name)<0)return;
+      if(gscope==="それ以外"&&pins.indexOf(l.name)>-1)return;
       if(!seen[l.name]){seen[l.name]=1;names.push(l.name)}
     });
     if(names.indexOf(gname)<0)gname=names[0]||"";
@@ -426,10 +444,51 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     $("gcharts").innerHTML=pts.length?
       rmChart(pts)+
       '<div class="chartbox"><h3>'+esc(gname)+'：最大重量（kg）</h3>'+lineSvg(pts,"w","最大重量")+'</div>'+
-      '<div class="chartbox"><h3>'+esc(gname)+'：合計回数（回）</h3>'+lineSvg(pts,"r","合計回数")+'</div>':"";
+      '<div class="chartbox"><h3>'+esc(gname)+'：合計回数（回）</h3>'+lineSvg(pts,"r","合計回数")+'</div>':'<div class="empty">'+(gscope==="お気に入り"&&!pins.length?"お気に入りタブで種目を登録すると、ここに表示されます。":"この条件に当てはまる種目の記録がありません。")+'</div>';
   }
   $("gparts").onclick=function(e){var b=e.target.closest("[data-p]");if(b){gpart=b.dataset.p;renderGraph()}};
   $("gnames").onclick=function(e){var b=e.target.closest("[data-n]");if(b){gname=b.dataset.n;renderGraph()}};
+  $("gscope").onclick=function(e){var b=e.target.closest("[data-s]");if(b){gscope=b.dataset.s;renderGraph()}};
+
+  /* favorites */
+  function renderFav(){
+    $("favParts").innerHTML=PARTS.map(function(p){return pill(p,p===fp,"data-p")}).join("");
+    var seen={},rest=[];
+    logs.forEach(function(l){if(pins.indexOf(l.name)<0&&!seen[l.name]){seen[l.name]=1;rest.push(l.name)}});
+    $("favPast").innerHTML=rest.length?'<div class="lb">記録した種目から追加</div><div class="row">'+rest.slice(0,16).map(function(n){return'<button class="pill" data-fp="'+esc(n)+'" type="button">'+dot(pmap[n]||"")+esc(n)+'</button>'}).join("")+'</div>':"";
+    var h="";
+    PARTS.concat(["未設定"]).forEach(function(g){
+      var items=pins.filter(function(p){return(pmap[p]||"未設定")===g});
+      if(!items.length)return;
+      h+='<div class="lb" style="display:flex;align-items:center;gap:6px">'+dot(g)+esc(g)+'</div>';
+      items.forEach(function(p){h+='<div class="fav"><span>'+esc(p)+'</span><button class="del" data-fd="'+esc(p)+'" type="button">削除</button></div>'});
+    });
+    $("favList").innerHTML=h||'<div class="empty">まだお気に入りがありません。上で部位と種目名を入れて追加しましょう。</div>';
+  }
+  function addFav(name,part){
+    if(pins.indexOf(name)>-1){toast("すでに登録されています");return}
+    pins.push(name);pmap[name]=part;persist();refreshNames();renderFav();renderPins();toast("お気に入りに追加しました");
+  }
+  $("favParts").onclick=function(e){var b=e.target.closest("[data-p]");if(b){fp=fp===b.dataset.p?"":b.dataset.p;renderFav()}};
+  $("favAdd").onclick=function(){
+    var n=$("favName").value.trim();
+    if(!fp){toast("部位を選んでください");return}
+    if(!n){toast("種目名を入力してください");$("favName").focus();return}
+    addFav(n,fp);$("favName").value="";
+  };
+  $("favPast").onclick=function(e){
+    var b=e.target.closest("[data-fp]");if(!b)return;
+    var n=b.dataset.fp,p=pmap[n]||fp;
+    if(!p){toast("先に上で部位を選んでください");return}
+    addFav(n,p);
+  };
+  $("favList").onclick=function(e){
+    var d=e.target.closest("[data-fd]");if(!d)return;
+    if(d.dataset.arm!=="1"){d.dataset.arm="1";d.textContent="もう一度押して削除";setTimeout(function(){d.dataset.arm="";d.textContent="削除"},3000);return}
+    var n=d.dataset.fd;
+    pins=pins.filter(function(x){return x!==n});
+    persist();renderFav();renderPins();toast("お気に入りから外しました");
+  };
 
   /* backup */
   function snapshot(){return JSON.stringify({v:1,logs:logs,pins:pins,pmap:pmap,days:days})}
