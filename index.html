@@ -87,6 +87,13 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .sr{display:grid;grid-template-columns:20px 1fr auto auto;gap:8px;align-items:center;font-size:15px;padding:3px 0}
 .sdel{min-width:48px;background:none;border:1px solid var(--line);color:var(--sub);font-size:15px;padding:6px 8px;border-radius:8px}
 .sdel.on{border-color:var(--danger);color:var(--danger);font-weight:700}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.th{display:flex;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--line);color:var(--ink);padding:12px;border-radius:12px;text-align:left;font-size:14px;font-weight:700;min-height:56px}
+.th.on{border-color:var(--accent)}
+.sw{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.4);display:flex;align-items:center;justify-content:center}
+.sw i{width:14px;height:14px;border-radius:50%;display:block}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;font-size:16px}
+input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;cursor:pointer}
 .fav{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px}
 .sr span:first-child{color:var(--sub)}
 .rm{color:var(--accent);font-weight:700}
@@ -98,7 +105,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .chartbox text{font-family:inherit;fill:var(--sub);font-size:10px}
 .chartbox text.v{fill:var(--ink);font-weight:700}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{flex:1;background:none;color:var(--sub);padding:13px 0;border-radius:0;font-weight:700;font-size:15px}
+.tabs button{flex:1;background:none;color:var(--sub);padding:13px 0;border-radius:0;font-weight:700;font-size:14px}
 .tabs button.on{color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 .toast.on{opacity:1}
@@ -143,7 +150,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     <div class="legend" id="legend"></div>
     <div id="history"></div>
     <div class="card" style="margin-top:32px">
-      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 3）</span></div>
+      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 4）</span></div>
       <textarea id="bk" style="height:110px;font-size:13px" placeholder="「書き出す」を押すとデータがここに出ます。読み込むときは、書き出したデータをここに貼り付けて「読み込む」を押してください。"></textarea>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="save2" id="bkOut" type="button">書き出す</button><button class="cancel" id="bkIn" type="button">読み込む</button></div>
       <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="cancel" id="bkSave" type="button">ファイルで保存</button><button class="cancel" id="bkPick" type="button">ファイルを選ぶ</button></div>
@@ -173,6 +180,20 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
     </div>
     <div id="favList" style="margin-top:8px"></div>
   </section>
+
+  <section id="p-set" hidden>
+    <h1>設定</h1>
+    <div class="lb" style="margin-top:0">テーマ</div>
+    <div class="themes" id="themes"></div>
+    <div class="card" style="margin-top:24px">
+      <div class="lb" style="margin-top:0">色をカスタマイズ</div>
+      <div class="crow"><span>背景</span><input type="color" id="cc-bg" aria-label="背景色"></div>
+      <div class="crow"><span>カード</span><input type="color" id="cc-surface" aria-label="カードの色"></div>
+      <div class="crow"><span>文字</span><input type="color" id="cc-ink" aria-label="文字色"></div>
+      <div class="crow"><span>アクセント（ボタン・グラフ）</span><input type="color" id="cc-accent" aria-label="アクセント色"></div>
+      <button class="cancel" id="themeReset" type="button" style="width:100%;margin-top:6px;padding:14px">標準の色に戻す</button>
+    </div>
+  </section>
 </main>
 
 <nav class="tabs" aria-label="ページ切り替え">
@@ -180,12 +201,13 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   <button type="button" data-t="hist">履歴</button>
   <button type="button" data-t="graph">グラフ</button>
   <button type="button" data-t="fav">お気に入り</button>
+  <button type="button" data-t="set">設定</button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (function(){
-  var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",
+  var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",SKEY="training-memo-settings-v1",settings={theme:"auto",custom:null},
   PARTS=["胸","背中","肩","腕","脚","腹","有酸素","その他"],HUES=[8,210,38,280,140,175,330,0],
   WD=["日","月","火","水","木","金","土"],
   logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",gscope="すべて",fp="",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
@@ -212,7 +234,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 
   /* tabs */
   function show(t){
-    ["log","hist","graph","fav"].forEach(function(k){$("p-"+k).hidden=k!==t});
+    ["log","hist","graph","fav","set"].forEach(function(k){$("p-"+k).hidden=k!==t});
     Array.prototype.forEach.call(document.querySelectorAll(".tabs button"),function(b){b.classList.toggle("on",b.dataset.t===t)});
     if(t==="hist")renderHist();
     if(t==="graph")renderGraph();
@@ -450,6 +472,63 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   $("gnames").onclick=function(e){var b=e.target.closest("[data-n]");if(b){gname=b.dataset.n;renderGraph()}};
   $("gscope").onclick=function(e){var b=e.target.closest("[data-s]");if(b){gscope=b.dataset.s;renderGraph()}};
 
+  /* settings */
+  var AUTO={bg:"#efeee9",surface:"#fafaf7",ink:"#1e2328",accent:"#0e7c66"};
+  var THEMES=[
+    {id:"auto",name:"標準（自動）",c:null},
+    {id:"brown",name:"アースブラウン",c:{bg:"#ede6db",surface:"#f7f2ea",ink:"#3b2f25",accent:"#8a5a3b"}},
+    {id:"olive",name:"オリーブ",c:{bg:"#e9e9dc",surface:"#f5f5ea",ink:"#2f3320",accent:"#5b6b2f"}},
+    {id:"terra",name:"テラコッタ",c:{bg:"#f1e5dd",surface:"#fbf3ee",ink:"#3a2620",accent:"#b34e32"}},
+    {id:"sand",name:"サンドベージュ",c:{bg:"#f3eee3",surface:"#fbf8f1",ink:"#33302a",accent:"#8c6a28"}},
+    {id:"blue",name:"ブルー",c:{bg:"#e8eef4",surface:"#f6f9fc",ink:"#1b2733",accent:"#1f5fa8"}},
+    {id:"rose",name:"ローズ",c:{bg:"#f7ecee",surface:"#fff7f8",ink:"#3b2328",accent:"#b23a5a"}},
+    {id:"purple",name:"パープル",c:{bg:"#eee9f5",surface:"#f8f5fc",ink:"#28203a",accent:"#6a44b0"}},
+    {id:"mono",name:"モノクロ",c:{bg:"#f2f2f2",surface:"#ffffff",ink:"#151515",accent:"#222222"}},
+    {id:"navy",name:"ダークネイビー",c:{bg:"#10151c",surface:"#18202a",ink:"#e8ecf1",accent:"#5aa2f0"}},
+    {id:"black",name:"ブラック",c:{bg:"#111111",surface:"#1b1b1b",ink:"#f0f0f0",accent:"#e8e8e8"}}
+  ];
+  var CK=["bg","surface","ink","accent"];
+  function rgb(h){h=h.replace("#","");return[parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]}
+  function hex(a){return"#"+a.map(function(v){v=Math.round(Math.max(0,Math.min(255,v)));return(v<16?"0":"")+v.toString(16)}).join("")}
+  function mix(a,b,t){var x=rgb(a),y=rgb(b);return hex([0,1,2].map(function(i){return x[i]*(1-t)+y[i]*t}))}
+  function lum(h){var c=rgb(h);return(.299*c[0]+.587*c[1]+.114*c[2])/255}
+  function curColors(){
+    if(settings.theme==="custom")return settings.custom||AUTO;
+    for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===settings.theme)return THEMES[i].c;
+    return null;
+  }
+  function applyTheme(){
+    var r=document.documentElement,c=curColors(),m=document.querySelector('meta[name="theme-color"]');
+    ["--bg","--surface","--ink","--sub","--line","--accent","--accent-ink","--danger"].forEach(function(n){r.style.removeProperty(n)});
+    r.style.colorScheme="";
+    if(!c){if(m)m.setAttribute("content","#0E7C66");return}
+    var dark=lum(c.bg)<.35,v={"--bg":c.bg,"--surface":c.surface,"--ink":c.ink,"--sub":mix(c.ink,c.bg,.42),"--line":mix(c.bg,c.ink,.14),"--accent":c.accent,"--accent-ink":lum(c.accent)>.5?"#111111":"#ffffff","--danger":dark?"#e8766a":"#b3372b"};
+    Object.keys(v).forEach(function(k){r.style.setProperty(k,v[k])});
+    r.style.colorScheme=dark?"dark":"light";
+    if(m)m.setAttribute("content",c.bg);
+  }
+  function saveSettings(){put(SKEY,settings)}
+  function renderThemes(){
+    $("themes").innerHTML=THEMES.concat([{id:"custom",name:"カスタム",c:settings.custom||AUTO}]).map(function(t){
+      var c=t.c||AUTO,bg=t.id==="auto"?"linear-gradient(135deg,#efeee9 50%,#15181b 50%)":c.bg;
+      return'<button class="th'+(t.id===settings.theme?' on':'')+'" data-th="'+t.id+'" type="button"><span class="sw" style="background:'+bg+'"><i style="background:'+(t.id==="auto"?AUTO.accent:c.accent)+'"></i></span><span>'+t.name+'</span></button>';
+    }).join("");
+  }
+  function setInputs(){var e=curColors()||AUTO;CK.forEach(function(k){$("cc-"+k).value=e[k]})}
+  $("themes").onclick=function(e){
+    var b=e.target.closest("[data-th]");if(!b)return;
+    var id=b.dataset.th;
+    if(id==="custom"&&!settings.custom){var e0=curColors()||AUTO;settings.custom={bg:e0.bg,surface:e0.surface,ink:e0.ink,accent:e0.accent}}
+    settings.theme=id;saveSettings();applyTheme();renderThemes();setInputs();
+  };
+  CK.forEach(function(k){
+    $("cc-"+k).oninput=function(){
+      var c={};CK.forEach(function(x){c[x]=$("cc-"+x).value});
+      settings.custom=c;settings.theme="custom";saveSettings();applyTheme();renderThemes();
+    };
+  });
+  $("themeReset").onclick=function(){settings.theme="auto";saveSettings();applyTheme();renderThemes();setInputs();toast("標準の色に戻しました")};
+
   /* favorites */
   function renderFav(){
     $("favParts").innerHTML=PARTS.map(function(p){return pill(p,p===fp,"data-p")}).join("");
@@ -491,7 +570,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   };
 
   /* backup */
-  function snapshot(){return JSON.stringify({v:1,logs:logs,pins:pins,pmap:pmap,days:days})}
+  function snapshot(){return JSON.stringify({v:1,logs:logs,pins:pins,pmap:pmap,days:days,settings:settings})}
   function download(t){
     try{var u=URL.createObjectURL(new Blob([t],{type:"application/json"})),x=document.createElement("a");x.href=u;x.download="training-memo-backup.json";document.body.appendChild(x);x.click();x.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000)}catch(e){toast("ファイル保存はこの画面では使えません。コピーを使ってください")}
   }
@@ -511,6 +590,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
       (o.pins||[]).forEach(function(p){if(pins.indexOf(p)<0)pins.push(p)});
       Object.keys(o.pmap||{}).forEach(function(k){if(!pmap[k])pmap[k]=o.pmap[k]});
       Object.keys(o.days||{}).forEach(function(k){if(!days[k])days[k]=o.days[k]});
+      if(o.settings&&o.settings.theme){settings=o.settings;saveSettings();applyTheme();renderThemes();setInputs()}
       persist();refreshNames();renderPlaces();onName();renderHist();
       toast(add+"件の記録を読み込みました");
     }catch(e){toast("読み込めませんでした。書き出したデータをそのまま貼り付けてください")}
@@ -523,7 +603,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   };
 
   /* init */
-  logs=get(KEY,[]);pins=get(PKEY,[]);pmap=get(MKEY,{});days=get(DKEY,{});
+  logs=get(KEY,[]);settings=get(SKEY,null)||{theme:"auto",custom:null};applyTheme();renderThemes();setInputs();pins=get(PKEY,[]);pmap=get(MKEY,{});days=get(DKEY,{});
   var mig=false;
   logs.forEach(function(l){
     if(l.weather||l.place){var dd=days[l.date]||(days[l.date]={});if(!dd.weather&&l.weather)dd.weather=l.weather;if(!dd.place&&l.place)dd.place=l.place}
