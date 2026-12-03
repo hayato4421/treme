@@ -160,7 +160,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
     <div class="legend" id="legend"></div>
     <div id="history"></div>
     <div class="card" style="margin-top:32px">
-      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 4）</span></div>
+      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 5）</span></div>
       <textarea id="bk" style="height:110px;font-size:13px" placeholder="「書き出す」を押すとデータがここに出ます。読み込むときは、書き出したデータをここに貼り付けて「読み込む」を押してください。"></textarea>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="save2" id="bkOut" type="button">書き出す</button><button class="cancel" id="bkIn" type="button">読み込む</button></div>
       <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="cancel" id="bkSave" type="button">ファイルで保存</button><button class="cancel" id="bkPick" type="button">ファイルを選ぶ</button></div>
@@ -203,6 +203,10 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
       <div class="crow"><span>アクセント（ボタン・グラフ）</span><input type="color" id="cc-accent" aria-label="アクセント色"></div>
       <button class="cancel" id="themeReset" type="button" style="width:100%;margin-top:6px;padding:14px">標準の色に戻す</button>
     </div>
+    <div class="card" style="margin-top:24px">
+      <div class="lb" style="margin-top:0">アカウントとクラウド同期</div>
+      <div id="cloudBox"></div>
+    </div>
   </section>
 </main>
 
@@ -217,7 +221,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
 
 <script>
 (function(){
-  var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",SKEY="training-memo-settings-v1",settings={theme:"auto",custom:null},
+  var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",SKEY="training-memo-settings-v1",CFGKEY="training-memo-fbcfg-v1",CSKEY="training-memo-cloud-v1",cloudState={last:0,dirty:false},cloud={fb:null,app:null,auth:null,db:null,user:null,err:"",busy:false,timer:null},settings={theme:"auto",custom:null},
   PARTS=["胸","背中","肩","腕","脚","腹","有酸素","その他"],HUES=[8,210,38,280,140,175,330,0],
   WD=["日","月","火","水","木","金","土"],
   logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",gscope="すべて",fp="",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
@@ -225,7 +229,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
 
   function get(k,d){try{var r=localStorage.getItem(k);return r?JSON.parse(r):d}catch(e){return d}}
   function put(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-  function persist(){if(!(put(KEY,logs)&&put(PKEY,pins)&&put(MKEY,pmap)&&put(DKEY,days)))toast("保存できませんでした。このページを開いている間だけ記録が残ります")}
+  function persist(){markDirty();if(!(put(KEY,logs)&&put(PKEY,pins)&&put(MKEY,pmap)&&put(DKEY,days)))toast("保存できませんでした。このページを開いている間だけ記録が残ります")}
   function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function fmtSets(s){return s.map(function(x){return x.w+"kg × "+x.r}).join("　")}
@@ -249,6 +253,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
     if(t==="hist")renderHist();
     if(t==="graph")renderGraph();
     if(t==="fav")renderFav();
+    if(t==="set")renderCloud();
     window.scrollTo(0,0);
   }
   document.querySelector(".tabs").onclick=function(e){var b=e.target.closest("button");if(b)show(b.dataset.t)};
@@ -539,6 +544,98 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
   });
   $("themeReset").onclick=function(){settings.theme="auto";saveSettings();applyTheme();renderThemes();setInputs();toast("標準の色に戻しました")};
 
+  /* cloud */
+  function csave(){put(CSKEY,cloudState)}
+  function markDirty(){cloudState.dirty=true;csave();scheduleSync()}
+  function scheduleSync(){if(!cloud.user)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(pull,1500)}
+  function saveLocal(){put(KEY,logs);put(PKEY,pins);put(MKEY,pmap);put(DKEY,days)}
+  function sortLogs(){logs.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id})}
+  function refreshAll(){refreshNames();renderPlaces();onName();renderHist();renderFav()}
+  function mergeData(o){
+    var ids={};logs.forEach(function(l){ids[l.id]=1});
+    (o.logs||[]).forEach(function(l){if(l&&l.id&&l.name&&l.sets&&!ids[l.id]){logs.push(l);ids[l.id]=1}});
+    sortLogs();
+    (o.pins||[]).forEach(function(p){if(pins.indexOf(p)<0)pins.push(p)});
+    Object.keys(o.pmap||{}).forEach(function(k){if(!pmap[k])pmap[k]=o.pmap[k]});
+    Object.keys(o.days||{}).forEach(function(k){if(!days[k])days[k]=o.days[k]});
+  }
+  function parseCfg(t){
+    var o={},re=/["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId)["']?\s*:\s*["']([^"']+)["']/g,m;
+    while((m=re.exec(t)))o[m[1]]=m[2];
+    return(o.apiKey&&o.projectId&&o.appId)?o:null;
+  }
+  async function pull(){
+    if(!cloud.user||!cloud.fb||cloud.busy)return;
+    cloud.busy=true;
+    try{
+      var F=cloud.fb.F,r=F.doc(cloud.db,"users",cloud.user.uid),snap=await F.getDoc(r),has=logs.length||pins.length||Object.keys(days).length;
+      if(snap.exists()){
+        var d=snap.data(),rm=JSON.parse(d.data||"{}"),rt=d.updatedAt||0;
+        if((cloudState.dirty&&rt>cloudState.last)||(!cloudState.last&&has)){mergeData(rm);saveLocal();cloudState.dirty=true}
+        else if(rt>cloudState.last){logs=rm.logs||[];pins=rm.pins||[];pmap=rm.pmap||{};days=rm.days||{};sortLogs();saveLocal();cloudState.last=rt}
+        refreshAll();
+      }else if(has){cloudState.dirty=true}
+      if(cloudState.dirty){
+        var t=Date.now();
+        await F.setDoc(r,{data:JSON.stringify({logs:logs,pins:pins,pmap:pmap,days:days}),updatedAt:t});
+        cloudState.dirty=false;cloudState.last=t;
+      }
+      cloud.err="";
+    }catch(e){cloud.err="同期できませんでした（"+((e&&e.code)||"通信エラー")+"）"}
+    csave();cloud.busy=false;renderCloud();
+  }
+  function renderCloud(){
+    var b=$("cloudBox");if(!b)return;
+    var cfg=get(CFGKEY,null),h="";
+    function btn(a,t,cls){return'<button class="'+cls+'" data-c="'+a+'" type="button" style="width:100%;margin-top:10px;padding:14px">'+t+'</button>'}
+    if(!cfg){
+      h='<p class="memo" style="margin:0 0 10px">Firebaseの設定（firebaseConfig）を貼り付けると、Googleでログインして記録をクラウドに保存・同期できます。</p><textarea id="cfgText" style="height:120px;font-size:13px" placeholder="const firebaseConfig = { apiKey: ... };"></textarea>'+btn("cfg","設定を保存","save2");
+    }else if(!cloud.fb){
+      h='<p class="memo" style="margin:0">'+esc(cloud.err||"読み込み中…")+'</p>'+btn("reload","もう一度読み込む","cancel")+btn("reset","設定を削除","cancel");
+    }else if(!cloud.user){
+      h='<p class="memo" style="margin:0">ログインすると、記録がクラウドに保存されます。</p>'+(cloud.err?'<p class="memo" style="color:var(--danger);margin:8px 0 0">'+esc(cloud.err)+'</p>':'')+btn("login","Googleでログイン","save2")+btn("reset","設定を削除","cancel");
+    }else{
+      var st=cloud.err?'<span style="color:var(--danger)">'+esc(cloud.err)+'</span>':(cloudState.dirty?'同期待ち':'最終同期：'+(cloudState.last?new Date(cloudState.last).toLocaleString("ja-JP"):'—'));
+      h='<div><b>'+esc(cloud.user.displayName||"ログイン中")+'</b></div><div class="memo" style="margin:2px 0 0">'+esc(cloud.user.email||"")+'</div><p class="memo" style="margin:10px 0 0">'+st+'</p>'+btn("sync","今すぐ同期","save2")+btn("logout","ログアウト","cancel");
+    }
+    b.innerHTML=h;
+  }
+  $("cloudBox").onclick=async function(e){
+    var t=e.target.closest("[data-c]");if(!t)return;
+    var a=t.dataset.c;
+    if(a==="cfg"){
+      var c=parseCfg($("cfgText").value);
+      if(!c){toast("設定を読み取れませんでした。firebaseConfigをそのまま貼り付けてください");return}
+      if(!c.authDomain)c.authDomain=c.projectId+".firebaseapp.com";
+      put(CFGKEY,c);cloud.err="";cloudInit();
+    }else if(a==="reload"){cloud.err="";cloudInit()}
+    else if(a==="reset"){try{localStorage.removeItem(CFGKEY)}catch(x){}location.reload()}
+    else if(a==="login"){
+      var Au=cloud.fb.Au,prov=new Au.GoogleAuthProvider();
+      try{await Au.signInWithPopup(cloud.auth,prov)}
+      catch(er){
+        var code=er&&er.code;
+        if(code==="auth/popup-blocked"||code==="auth/operation-not-supported-in-this-environment"){try{await Au.signInWithRedirect(cloud.auth,prov);return}catch(er2){code=er2&&er2.code}}
+        cloud.err="ログインできませんでした（"+(code||"不明")+"）";renderCloud();
+      }
+    }
+    else if(a==="logout"){try{await cloud.fb.Au.signOut(cloud.auth)}catch(x){}}
+    else if(a==="sync"){pull()}
+  };
+  async function cloudInit(){
+    var cfg=get(CFGKEY,null);
+    if(!cfg||cloud.fb){renderCloud();return}
+    renderCloud();
+    try{
+      var B="https://www.gstatic.com/firebasejs/10.12.2/";
+      var A=await import(B+"firebase-app.js"),Au=await import(B+"firebase-auth.js"),F=await import(B+"firebase-firestore.js");
+      cloud.app=A.initializeApp(cfg);cloud.auth=Au.getAuth(cloud.app);cloud.db=F.getFirestore(cloud.app);cloud.fb={A:A,Au:Au,F:F};
+      try{await Au.getRedirectResult(cloud.auth)}catch(er){cloud.err="ログインできませんでした（"+((er&&er.code)||"エラー")+"）"}
+      Au.onAuthStateChanged(cloud.auth,function(u){cloud.user=u;renderCloud();if(u)pull()});
+    }catch(er){cloud.err="Firebaseを読み込めませんでした（オフライン、または設定が正しくない可能性があります）";renderCloud()}
+  }
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
+
   /* favorites */
   function renderFav(){
     $("favParts").innerHTML=PARTS.map(function(p){return pill(p,p===fp,"data-p")}).join("");
@@ -613,7 +710,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
   };
 
   /* init */
-  logs=get(KEY,[]);settings=get(SKEY,null)||{theme:"auto",custom:null};applyTheme();renderThemes();setInputs();pins=get(PKEY,[]);pmap=get(MKEY,{});days=get(DKEY,{});
+  logs=get(KEY,[]);cloudState=get(CSKEY,cloudState);settings=get(SKEY,null)||{theme:"auto",custom:null};applyTheme();renderThemes();setInputs();pins=get(PKEY,[]);pmap=get(MKEY,{});days=get(DKEY,{});
   var mig=false;
   logs.forEach(function(l){
     if(l.weather||l.place){var dd=days[l.date]||(days[l.date]={});if(!dd.weather&&l.weather)dd.weather=l.weather;if(!dd.place&&l.place)dd.place=l.place}
@@ -623,7 +720,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
   logs.forEach(function(l){if(l.part&&!pmap[l.name])pmap[l.name]=l.part});
   $("date").value=today();sel=today();cm=sel.slice(0,7);addSet(0,0);
   var lk=Object.keys(days).filter(function(k){return days[k].place}).sort().pop();if(lk)$("place").value=days[lk].place;
-  onDate();if(curWeather)dayOpen=false;renderSum();renderFormParts();refreshNames();onName();
+  onDate();if(curWeather)dayOpen=false;renderSum();cloudInit();renderFormParts();refreshNames();onName();
 })();
 </script>
 <script>if("serviceWorker" in navigator){(function(){var had=!!navigator.serviceWorker.controller,done=false;
