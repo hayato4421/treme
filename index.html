@@ -115,6 +115,17 @@ button{transition:transform .12s ease,background-color .2s,border-color .2s,colo
 button:active{transform:scale(.95)}
 .save.ok{animation:bump .45s ease-out}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.setrow.ext{grid-template-columns:24px 1fr 44px;align-items:start}
+.setrow.ext .n{padding-top:26px}
+.setrow.ext .x{margin-top:20px}
+.ext-in{display:grid;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld small{display:block;font-size:12px;color:var(--sub);margin:0 0 2px 2px}
+.g3 .unit input{padding-left:8px;padding-right:10px}
+.fld small{white-space:nowrap}
+input[type=number]{-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .fav{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px}
 .sr span:first-child{color:var(--sub)}
 .rm{color:var(--accent);font-weight:700}
@@ -171,7 +182,7 @@ button:active{transform:scale(.95)}
     <div class="legend" id="legend"></div>
     <div id="history"></div>
     <div class="card" style="margin-top:32px">
-      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 6）</span></div>
+      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 7）</span></div>
       <textarea id="bk" style="height:110px;font-size:13px" placeholder="「書き出す」を押すとデータがここに出ます。読み込むときは、書き出したデータをここに貼り付けて「読み込む」を押してください。"></textarea>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="save2" id="bkOut" type="button">書き出す</button><button class="cancel" id="bkIn" type="button">読み込む</button></div>
       <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="cancel" id="bkSave" type="button">ファイルで保存</button><button class="cancel" id="bkPick" type="button">ファイルを選ぶ</button></div>
@@ -235,7 +246,7 @@ button:active{transform:scale(.95)}
   var KEY="training-memo-v1",PKEY="training-memo-pins-v1",MKEY="training-memo-parts-v1",DKEY="training-memo-days-v1",SKEY="training-memo-settings-v1",CFGKEY="training-memo-fbcfg-v1",CSKEY="training-memo-cloud-v1",cloudState={last:0,dirty:false},cloud={fb:null,app:null,auth:null,db:null,user:null,err:"",busy:false,timer:null},settings={theme:"auto",custom:null},
   PARTS=["胸","背中","肩","腕","脚","腹","有酸素","その他"],HUES=[8,210,38,280,140,175,330,0],
   WD=["日","月","火","水","木","金","土"],
-  logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",gscope="すべて",fp="",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
+  logs=[],pins=[],pmap={},curPart="",gpart="全部",gname="",gscope="すべて",fp="",curBw=false,setMode="std",cm="",sel="",curWeather="",days={},editDay=false,ew="",dayOpen=true,WICON={"晴れ":"☀️","曇り":"☁️","雨":"🌧️"},
   $=function(id){return document.getElementById(id)};
 
   function get(k,d){try{var r=localStorage.getItem(k);return r?JSON.parse(r):d}catch(e){return d}}
@@ -243,11 +254,22 @@ button:active{transform:scale(.95)}
   function persist(){markDirty();if(!(put(KEY,logs)&&put(PKEY,pins)&&put(MKEY,pmap)&&put(DKEY,days)))toast("保存できませんでした。このページを開いている間だけ記録が残ります")}
   function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-  function fmtSets(s){return s.map(function(x){return x.w+"kg × "+x.r}).join("　")}
+  var CARDIO=["有酸素","その他"];
+  function fmtSet(x,bw){
+    var a=[];
+    if(x.t)a.push(x.t+"分");
+    if(x.sp)a.push(x.sp+"km/h");
+    if(x.inc)a.push("傾斜 "+x.inc+"%");
+    if(x.r){a.push(bw?((x.w>0?"自重+"+x.w+"kg":"自重")+" × "+x.r):(x.w+"kg × "+x.r))}
+    else if(x.w)a.push(x.w+"kg");
+    return a.join("　")||"—";
+  }
+  function fmtSets(s,bw){return s.map(function(x){return fmtSet(x,bw)}).join("　")}
+  function modeNow(){return CARDIO.indexOf(curPart)>-1?"ext":(curBw?"bw":"std")}
   function dlabel(d){var x=new Date(d+"T00:00:00");return(x.getMonth()+1)+"月"+x.getDate()+"日（"+WD[x.getDay()]+"）"}
   var PCT=[100,97,94,92,89,86,83,81,78,75,73,71,70,68,67,65,64,63,61,60,59,58,57,56,55,54,53,52,51,50];
   function e1rm(w,r){return(w>0&&r>=1&&r<=30)?Math.round(w*1000/PCT[r-1])/10:null}
-  function setRows(s,id){return s.map(function(x,i){var e=e1rm(x.w,x.r);return'<div class="sr"><span>'+(i+1)+'</span><span>'+x.w+'kg × '+x.r+'</span><span class="rm">'+(e?'1RM '+e+'kg':'—')+'</span><button class="sdel" data-lid="'+id+'" data-si="'+i+'" type="button" aria-label="このセットを削除">×</button></div>'}).join("")}
+  function setRows(s,id,bw){return s.map(function(x,i){var e=(bw||x.t||x.sp||x.inc)?null:e1rm(x.w,x.r);return'<div class="sr"><span>'+(i+1)+'</span><span>'+fmtSet(x,bw)+'</span><span class="rm">'+(e?'1RM '+e+'kg':'')+'</span><button class="sdel" data-lid="'+id+'" data-si="'+i+'" type="button" aria-label="このセットを削除">×</button></div>'}).join("")}
   function rmChart(pts){
     var q=pts.filter(function(p){return p.m>0});
     return q.length?'<div class="chartbox"><h3>'+esc(gname)+'：推定1RM（kg）</h3>'+lineSvg(q,"m","推定1RM")+'<p class="memo" style="margin:0 4px 6px">重量 ÷ 回数別の割合（1〜30回）で算出</p></div>':"";
@@ -270,21 +292,50 @@ button:active{transform:scale(.95)}
   document.querySelector(".tabs").onclick=function(e){var b=e.target.closest("button");if(b)show(b.dataset.t)};
 
   /* form */
-  function addSet(w,r){
-    var box=$("sets"),row=document.createElement("div");
-    row.className="setrow";
-    row.innerHTML='<span class="n">'+(box.children.length+1)+'</span>'+
-      '<div class="unit"><input type="number" inputmode="decimal" min="0" step="0.5" placeholder="重量" aria-label="重量"><span>kg</span></div>'+
-      '<div class="unit"><input type="number" inputmode="numeric" min="0" step="1" placeholder="回数" aria-label="回数"><span>回</span></div>'+
-      '<button class="x" type="button" aria-label="このセットを削除">×</button>';
-    var ins=row.querySelectorAll("input");
-    if(w!=null)ins[0].value=w;if(r!=null)ins[1].value=r;
-    Array.prototype.forEach.call(ins,function(i){i.addEventListener("focus",function(){i.select()})});
+  function addSet(v){
+    v=v||{};
+    var mode=modeNow(),box=$("sets"),row=document.createElement("div");
+    function f(k,ph,unit,step,im,lab,nosuf){
+      var val=v[k]==null?0:v[k];
+      var inp='<div class="unit"><input type="number" inputmode="'+im+'" min="0" step="'+step+'" aria-label="'+ph+'" data-k="'+k+'" value="'+val+'"><span>'+unit+'</span></div>';
+      if(nosuf)inp=inp.replace(/<span>[^<]*<\/span>/,"");
+      return lab?'<div class="fld"><small>'+ph+(nosuf?"（"+unit+"）":"")+'</small>'+inp+'</div>':inp;
+    }
+    var n='<span class="n">'+(box.children.length+1)+'</span>',x='<button class="x" type="button" aria-label="このセットを削除">×</button>';
+    if(mode==="ext"){
+      row.className="setrow ext";
+      row.innerHTML=n+'<div class="ext-in"><div class="g3">'+f("t","時間","分","0.5","decimal",1,1)+f("sp","スピード","km/h","0.1","decimal",1,1)+f("inc","傾斜","%","0.5","decimal",1,1)+'</div><div class="g2">'+f("w","重量（任意）","kg","0.5","decimal",1)+f("r","回数（任意）","回","1","numeric",1)+'</div></div>'+x;
+    }else{
+      row.className="setrow";
+      row.innerHTML=n+f("w",mode==="bw"?"加重（任意）":"重量","kg","0.5","decimal")+f("r","回数","回","1","numeric")+x;
+    }
+    Array.prototype.forEach.call(row.querySelectorAll("input"),function(i){i.addEventListener("focus",function(){i.select()})});
     row.querySelector(".x").onclick=function(){if(box.children.length>1){row.remove();Array.prototype.forEach.call(box.children,function(c,i){c.querySelector(".n").textContent=i+1})}};
     box.appendChild(row);
   }
-  function renderFormParts(){$("fparts").innerHTML=PARTS.map(function(p){return pill(p,p===curPart,"data-p")}).join("")}
-  $("fparts").onclick=function(e){var b=e.target.closest("[data-p]");if(b){curPart=curPart===b.dataset.p?"":b.dataset.p;renderFormParts();renderPins()}};
+  function readSets(){
+    var out=[];
+    Array.prototype.forEach.call($("sets").children,function(r){
+      function g(k){var el=r.querySelector('[data-k="'+k+'"]'),n=el?parseFloat(el.value):NaN;return isNaN(n)?0:n}
+      out.push({w:g("w"),r:Math.round(g("r")),t:g("t"),sp:g("sp"),inc:g("inc")});
+    });
+    return out;
+  }
+  function rebuildSets(){
+    var m=modeNow();if(m===setMode)return;
+    var vals=readSets();setMode=m;$("sets").innerHTML="";
+    (vals.length?vals:[{}]).forEach(function(v){addSet(v)});
+  }
+  function renderFormParts(){
+    var h=PARTS.map(function(p){return pill(p,p===curPart,"data-p")}).join("");
+    if(CARDIO.indexOf(curPart)<0)h+='<button class="pill'+(curBw?' on':'')+'" data-bw="1" type="button">自重</button>';
+    $("fparts").innerHTML=h;
+  }
+  $("fparts").onclick=function(e){
+    if(e.target.closest("[data-bw]")){curBw=!curBw;renderFormParts();rebuildSets();return}
+    var b=e.target.closest("[data-p]");
+    if(b){curPart=curPart===b.dataset.p?"":b.dataset.p;if(CARDIO.indexOf(curPart)>-1)curBw=false;renderFormParts();renderPins();rebuildSets()}
+  };
 
   function renderSum(){
     var d=$("date").value||today(),s=$("daysum"),pl=$("place").value.trim();
@@ -320,34 +371,39 @@ button:active{transform:scale(.95)}
   function setName(n){$("name").value=n;onName()}
   function onName(){
     var n=$("name").value.trim();
-    if(pmap[n]&&pmap[n]!==curPart){curPart=pmap[n];renderFormParts()}
+    if(pmap[n]&&pmap[n]!==curPart){curPart=pmap[n];if(CARDIO.indexOf(curPart)>-1)curBw=false;renderFormParts();rebuildSets()}
     var l=n&&lastFor(n);
-    $("prev").textContent=l?"前回（"+l.date+"）："+fmtSets(l.sets):"";
+    if(l&&CARDIO.indexOf(curPart)<0&&!!l.bw!==curBw){curBw=!!l.bw;renderFormParts();rebuildSets()}
+    $("prev").textContent=l?"前回（"+l.date+"）："+fmtSets(l.sets,l.bw):"";
     renderPins();
   }
   $("name").addEventListener("input",onName);
   $("pins").onclick=function(e){var b=e.target.closest("[data-n]");if(b)setName(b.dataset.n)};
   $("addSet").onclick=function(){
     var rows=$("sets").children,last=rows[rows.length-1].querySelectorAll("input");
-    addSet(0,0);
+    addSet({});
   };
   $("save").onclick=function(){
     var name=$("name").value.trim(),sets=[];
-    Array.prototype.forEach.call($("sets").children,function(r){
-      var i=r.querySelectorAll("input"),w=parseFloat(i[0].value),rp=parseInt(i[1].value,10);
-      if(!isNaN(w)&&!isNaN(rp)&&rp>0)sets.push({w:w,r:rp});
+    var mode=modeNow();
+    readSets().forEach(function(x){
+      if(mode==="ext"){
+        if(x.t>0||x.sp>0||x.inc>0||x.w>0||x.r>0){var o={};if(x.t)o.t=x.t;if(x.sp)o.sp=x.sp;if(x.inc)o.inc=x.inc;o.w=x.w;o.r=x.r;sets.push(o)}
+      }else if(x.r>0)sets.push({w:x.w,r:x.r});
     });
     var dd=$("date").value||today(),pl=$("place").value.trim();
     if(!name&&!sets.length&&(curWeather||pl)){days[dd]={weather:curWeather,place:pl};persist();sel=dd;cm=dd.slice(0,7);dayOpen=false;renderSum();renderPlaces();toast("天気・場所を保存しました");return}
     if(!curPart){toast("部位を選んでください");return}
     if(!name){toast("種目名を入力してください");$("name").focus();return}
-    if(!sets.length){toast("重量と回数を1セット以上入力してください");return}
+    if(!sets.length){toast(mode==="ext"?"時間・スピード・傾斜などを入力してください":mode==="bw"?"回数を1セット以上入力してください":"重量と回数を1セット以上入力してください");return}
     pmap[name]=curPart;
-    logs.push({id:Date.now(),date:$("date").value||today(),part:curPart,name:name,sets:sets,memo:$("memo").value.trim()});
+    var lg={id:Date.now(),date:$("date").value||today(),part:curPart,name:name,sets:sets,memo:$("memo").value.trim()};
+    if(mode==="bw")lg.bw=true;
+    logs.push(lg);
     if(curWeather||pl){days[dd]={weather:curWeather,place:pl};dayOpen=false;renderSum()}
     logs.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
     persist();refreshNames();
-    $("sets").innerHTML="";addSet(0,0);$("memo").value="";onName();renderPlaces();
+    $("sets").innerHTML="";addSet({});$("memo").value="";onName();renderPlaces();
     sel=$("date").value||today();cm=sel.slice(0,7);
     var sb=$("save");sb.classList.add("ok");sb.textContent="✓ 保存しました";setTimeout(function(){sb.classList.remove("ok");sb.textContent="記録を保存"},1300);
     toast("保存しました");
@@ -412,7 +468,7 @@ button:active{transform:scale(.95)}
       grp.forEach(function(l){
         html+='<div class="entry"><div class="top"><button class="nm" data-n="'+esc(l.name)+'" type="button">'+esc(l.name)+'</button>'+
           '<button class="del" data-id="'+l.id+'" type="button">削除</button></div>'+
-          '<div class="sets">'+setRows(l.sets,l.id)+'</div>'+(l.memo?'<p class="memo">'+esc(l.memo)+'</p>':"")+'</div>';
+          '<div class="sets">'+setRows(l.sets,l.id,l.bw)+'</div>'+(l.memo?'<p class="memo">'+esc(l.memo)+'</p>':"")+'</div>';
       });
     }
     h.innerHTML=html;
@@ -444,8 +500,8 @@ button:active{transform:scale(.95)}
     var by={};
     logs.forEach(function(l){
       if(l.name!==name)return;
-      var d=by[l.date]||(by[l.date]={date:l.date,w:0,r:0,m:0});
-      l.sets.forEach(function(s){if(s.w>d.w)d.w=s.w;d.r+=s.r;var e=e1rm(s.w,s.r);if(e&&e>d.m)d.m=e});
+      var d=by[l.date]||(by[l.date]={date:l.date,w:0,r:0,m:0,t:0,sp:0,inc:0});
+      l.sets.forEach(function(s){if(s.w>d.w)d.w=s.w;d.r+=s.r||0;d.t+=s.t||0;if(s.sp>d.sp)d.sp=s.sp;if(s.inc>d.inc)d.inc=s.inc;var e=(l.bw||s.t||s.sp||s.inc)?null:e1rm(s.w,s.r);if(e&&e>d.m)d.m=e});
     });
     return Object.keys(by).sort().map(function(k){return by[k]});
   }
@@ -470,6 +526,15 @@ button:active{transform:scale(.95)}
     });
     return s+'</svg>';
   }
+  function charts(pts){
+    var defs=[["m","推定1RM（kg）"],["w","最大重量（kg）"],["r","合計回数（回）"],["t","合計時間（分）"],["sp","最高スピード（km/h）"],["inc","最大傾斜（%）"]],h="";
+    defs.forEach(function(d){
+      var k=d[0],q=k==="m"?pts.filter(function(p){return p.m>0}):pts;
+      if(!q.some(function(p){return p[k]>0}))return;
+      h+='<div class="chartbox"><h3>'+esc(gname)+'：'+d[1]+'</h3>'+lineSvg(q,k,d[1].split("（")[0])+(k==="m"?'<p class="memo" style="margin:0 4px 6px">重量 ÷ 回数別の割合（1〜30回）で算出</p>':'')+'</div>';
+    });
+    return h||'<div class="empty">グラフにできるデータがありません。</div>';
+  }
   function renderGraph(){
     if(!logs.length){
       $("gparts").innerHTML="";$("gnames").innerHTML="";
@@ -490,10 +555,7 @@ button:active{transform:scale(.95)}
     if(names.indexOf(gname)<0)gname=names[0]||"";
     $("gnames").innerHTML=names.map(function(n){return pill(n,n===gname,"data-n")}).join("");
     var pts=gname?series(gname):[];
-    $("gcharts").innerHTML=pts.length?
-      rmChart(pts)+
-      '<div class="chartbox"><h3>'+esc(gname)+'：最大重量（kg）</h3>'+lineSvg(pts,"w","最大重量")+'</div>'+
-      '<div class="chartbox"><h3>'+esc(gname)+'：合計回数（回）</h3>'+lineSvg(pts,"r","合計回数")+'</div>':'<div class="empty">'+(gscope==="お気に入り"&&!pins.length?"お気に入りタブで種目を登録すると、ここに表示されます。":"この条件に当てはまる種目の記録がありません。")+'</div>';
+    $("gcharts").innerHTML=pts.length?charts(pts):'<div class="empty">'+(gscope==="お気に入り"&&!pins.length?"お気に入りタブで種目を登録すると、ここに表示されます。":"この条件に当てはまる種目の記録がありません。")+'</div>';
   }
   $("gparts").onclick=function(e){var b=e.target.closest("[data-p]");if(b){gpart=b.dataset.p;renderGraph()}};
   $("gnames").onclick=function(e){var b=e.target.closest("[data-n]");if(b){gname=b.dataset.n;renderGraph()}};
@@ -730,7 +792,7 @@ button:active{transform:scale(.95)}
   });
   if(mig)persist();
   logs.forEach(function(l){if(l.part&&!pmap[l.name])pmap[l.name]=l.part});
-  $("date").value=today();sel=today();cm=sel.slice(0,7);addSet(0,0);
+  $("date").value=today();sel=today();cm=sel.slice(0,7);addSet({});
   var lk=Object.keys(days).filter(function(k){return days[k].place}).sort().pop();if(lk)$("place").value=days[lk].place;
   onDate();if(curWeather)dayOpen=false;renderSum();cloudInit();renderFormParts();refreshNames();onName();
 })();
