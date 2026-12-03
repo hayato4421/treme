@@ -104,6 +104,17 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .sw i{width:14px;height:14px;border-radius:50%;display:block}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;font-size:16px}
 input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;cursor:pointer}
+@keyframes pgin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+main>section{animation:pgin .28s ease-out both}
+.chartbox path.ln{animation:draw .9s ease-out both}
+.chartbox circle,.chartbox text.v{transform-box:fill-box;transform-origin:center;animation:pop .35s ease-out both}
+button{transition:transform .12s ease,background-color .2s,border-color .2s,color .2s}
+button:active{transform:scale(.95)}
+.save.ok{animation:bump .45s ease-out}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .fav{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px}
 .sr span:first-child{color:var(--sub)}
 .rm{color:var(--accent);font-weight:700}
@@ -160,7 +171,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
     <div class="legend" id="legend"></div>
     <div id="history"></div>
     <div class="card" style="margin-top:32px">
-      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 5）</span></div>
+      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 6）</span></div>
       <textarea id="bk" style="height:110px;font-size:13px" placeholder="「書き出す」を押すとデータがここに出ます。読み込むときは、書き出したデータをここに貼り付けて「読み込む」を押してください。"></textarea>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="save2" id="bkOut" type="button">書き出す</button><button class="cancel" id="bkIn" type="button">読み込む</button></div>
       <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="cancel" id="bkSave" type="button">ファイルで保存</button><button class="cancel" id="bkPick" type="button">ファイルを選ぶ</button></div>
@@ -338,6 +349,7 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
     persist();refreshNames();
     $("sets").innerHTML="";addSet(0,0);$("memo").value="";onName();renderPlaces();
     sel=$("date").value||today();cm=sel.slice(0,7);
+    var sb=$("save");sb.classList.add("ok");sb.textContent="✓ 保存しました";setTimeout(function(){sb.classList.remove("ok");sb.textContent="記録を保存"},1300);
     toast("保存しました");
   };
   function refreshNames(){
@@ -450,10 +462,10 @@ input[type=color]{width:64px;min-height:44px;height:44px;padding:3px;flex:none;c
       s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(g)+'" y2="'+Y(g)+'" stroke="var(--line)" stroke-dasharray="3 3"/>';
       s+='<text x="'+(L-6)+'" y="'+(Y(g)+3)+'" text-anchor="end">'+r(g)+'</text>';
     });
-    s+='<path d="'+pts.map(function(p,i){return(i?'L':'M')+X(i)+' '+Y(p[key])}).join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    s+='<path d="'+pts.map(function(p,i){return(i?'L':'M')+X(i)+' '+Y(p[key])}).join(' ')+'" class="ln" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
     pts.forEach(function(p,i){
-      s+='<circle cx="'+X(i)+'" cy="'+Y(p[key])+'" r="3.5" fill="var(--accent)"/>';
-      if(n<=8)s+='<text class="v" x="'+X(i)+'" y="'+(Y(p[key])-8)+'" text-anchor="middle">'+r(p[key])+'</text>';
+      s+='<circle cx="'+X(i)+'" cy="'+Y(p[key])+'" r="3.5" fill="var(--accent)" style="animation-delay:'+(.3+i*.08).toFixed(2)+'s"/>';
+      if(n<=8)s+='<text class="v" style="animation-delay:'+(.45+i*.08).toFixed(2)+'s" x="'+X(i)+'" y="'+(Y(p[key])-8)+'" text-anchor="middle">'+r(p[key])+'</text>';
       if(n<=6||i===0||i===n-1||i===Math.floor((n-1)/2))s+='<text x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle">'+p.date.slice(5).replace("-","/")+'</text>';
     });
     return s+'</svg>';
