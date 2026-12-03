@@ -126,6 +126,8 @@ button:active{transform:scale(.95)}
 .fld small{white-space:nowrap}
 input[type=number]{-moz-appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.setlb{display:flex;justify-content:space-between;align-items:center}
+.setlb .pill{padding:8px 16px}
 .fav{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px}
 .sr span:first-child{color:var(--sub)}
 .rm{color:var(--accent);font-weight:700}
@@ -167,7 +169,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
       <div class="namewrap"><input type="text" id="name" list="names" placeholder="例：ベンチプレス" autocomplete="off"></div>
       <datalist id="names"></datalist>
       <p class="hint" id="prev"></p>
-      <div class="lb">セット</div>
+      <div class="lb setlb"><span>セット</span><button class="pill" id="bwBtn" type="button" aria-pressed="false">自重</button></div>
       <div id="sets"></div>
       <button class="ghost" id="addSet" type="button">セットを追加</button>
       <label for="memo">メモ</label>
@@ -182,7 +184,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <div class="legend" id="legend"></div>
     <div id="history"></div>
     <div class="card" style="margin-top:32px">
-      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 7）</span></div>
+      <div class="lb" style="margin-top:0">バックアップ　<span style="font-weight:400">（バージョン 8）</span></div>
       <textarea id="bk" style="height:110px;font-size:13px" placeholder="「書き出す」を押すとデータがここに出ます。読み込むときは、書き出したデータをここに貼り付けて「読み込む」を押してください。"></textarea>
       <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="save2" id="bkOut" type="button">書き出す</button><button class="cancel" id="bkIn" type="button">読み込む</button></div>
       <div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="cancel" id="bkSave" type="button">ファイルで保存</button><button class="cancel" id="bkPick" type="button">ファイルを選ぶ</button></div>
@@ -313,6 +315,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     row.querySelector(".x").onclick=function(){if(box.children.length>1){row.remove();Array.prototype.forEach.call(box.children,function(c,i){c.querySelector(".n").textContent=i+1})}};
     box.appendChild(row);
   }
+  $("bwBtn").onclick=function(){curBw=!curBw;renderFormParts();rebuildSets()};
   function readSets(){
     var out=[];
     Array.prototype.forEach.call($("sets").children,function(r){
@@ -328,11 +331,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   }
   function renderFormParts(){
     var h=PARTS.map(function(p){return pill(p,p===curPart,"data-p")}).join("");
-    if(CARDIO.indexOf(curPart)<0)h+='<button class="pill'+(curBw?' on':'')+'" data-bw="1" type="button">自重</button>';
+    var bb=$("bwBtn");bb.hidden=CARDIO.indexOf(curPart)>-1;bb.classList.toggle("on",curBw);bb.setAttribute("aria-pressed",curBw?"true":"false");
     $("fparts").innerHTML=h;
   }
   $("fparts").onclick=function(e){
-    if(e.target.closest("[data-bw]")){curBw=!curBw;renderFormParts();rebuildSets();return}
     var b=e.target.closest("[data-p]");
     if(b){curPart=curPart===b.dataset.p?"":b.dataset.p;if(CARDIO.indexOf(curPart)>-1)curBw=false;renderFormParts();renderPins();rebuildSets()}
   };
